@@ -15,6 +15,7 @@ export const CheckoutPage: React.FC = () => {
   const [deliveryMethod, setDeliveryMethod] = useState('standard');
   const [estimatedDeliveryDate, setEstimatedDeliveryDate] = useState('');
   const [notes, setNotes] = useState('');
+  const [shippingAddress, setShippingAddress] = useState('');
 
   const formatIDR = (val: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(val);
 
@@ -42,6 +43,8 @@ export const CheckoutPage: React.FC = () => {
         items: orderItems,
         priority,
         estimatedDeliveryDate: estimatedDeliveryDate || undefined,
+        deliveryMethod,
+        shippingAddress: deliveryMethod === 'pickup' ? undefined : shippingAddress.trim(),
         notes,
       });
       
@@ -171,6 +174,10 @@ export const CheckoutPage: React.FC = () => {
                   <label className="block text-sm font-bold text-slate-700 mb-2">Alamat Pengiriman Lengkap</label>
                   <textarea 
                     rows={3}
+                    value={shippingAddress}
+                    onChange={(e) => setShippingAddress(e.target.value)}
+                    minLength={10}
+                    maxLength={500}
                     disabled={loading}
                     required
                     placeholder="Masukkan alamat pengiriman lengkap beserta kode pos..."
@@ -188,14 +195,12 @@ export const CheckoutPage: React.FC = () => {
               <h2 className="text-lg font-bold text-slate-900 mb-6">Ringkasan Pesanan</h2>
               
               <div className="max-h-60 overflow-y-auto no-scrollbar mb-6 space-y-3 pr-2">
-                <div className="flex justify-between text-sm">
-                  <span className="text-slate-600 truncate pr-4 flex-1">5x Kartu Nama Premium</span>
-                  <span className="text-slate-900 font-medium shrink-0">{formatIDR(250000)}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-slate-600 truncate pr-4 flex-1">10x Brosur / Flyer A5</span>
-                  <span className="text-slate-900 font-medium shrink-0">{formatIDR(1500000)}</span>
-                </div>
+                {items.map((item) => (
+                  <div key={item.productId} className="flex justify-between text-sm">
+                    <span className="text-slate-600 truncate pr-4 flex-1">{item.quantity}x {item.productName}</span>
+                    <span className="text-slate-900 font-medium shrink-0">{formatIDR(item.unitPrice * item.quantity)}</span>
+                  </div>
+                ))}
               </div>
 
               <div className="space-y-4 border-t border-slate-100 pt-6">

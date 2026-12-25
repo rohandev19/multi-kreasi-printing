@@ -1,4 +1,4 @@
-import { IsUUID, IsInt, Min } from 'class-validator';
+import { IsUUID, IsInt, Max, Min } from 'class-validator';
 
 export class GuestCartItemDto {
   @IsUUID()
@@ -6,5 +6,6 @@ export class GuestCartItemDto {
 
   @IsInt()
   @Min(1)
+  @Max(1_000_000)
   quantity: number;
 }
