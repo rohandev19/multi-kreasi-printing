@@ -74,7 +74,7 @@ export const CustomOrderPage = () => {
     setIsSubmitting(true);
     try {
       // Create quotation request in backend
-      await api.post('/api/v1/quotations/custom-request', data);
+      await api.post('/api/v1/public/quotations/custom-request', data);
       
       setIsSuccess(true);
       success('Permintaan Terkirim', 'Permintaan pesanan kustom Anda telah kami terima!');

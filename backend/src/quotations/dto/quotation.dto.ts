@@ -5,7 +5,6 @@ import {
   IsArray,
   ValidateNested,
   IsUUID,
-  IsIn,
   Min,
   Max,
   IsNotEmpty,
@@ -65,6 +64,7 @@ export class CreateQuotationDto {
   items: QuotationItemDto[];
 }
 
+/** Status and totals are not here on purpose: they follow from the items, the discount and the customer's answer. */
 export class UpdateQuotationDto {
   @IsUUID()
   @IsOptional()
@@ -75,30 +75,6 @@ export class UpdateQuotationDto {
   @Min(0)
   @Max(100)
   discountPercent?: number;
-
-  @IsNumber()
-  @IsOptional()
-  subtotal?: number;
-
-  @IsNumber()
-  @IsOptional()
-  tax?: number;
-
-  @IsNumber()
-  @IsOptional()
-  totalAmount?: number;
-
-  @IsString()
-  @IsOptional()
-  @IsIn([
-    'Draft',
-    'Pending_Manager_Approval',
-    'Sent',
-    'Accepted',
-    'Rejected',
-    'Converted',
-  ])
-  status?: string;
 
   @IsString()
   @IsOptional()
