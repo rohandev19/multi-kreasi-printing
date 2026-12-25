@@ -11,18 +11,11 @@
 
 ---
 
-## Live Demo & Deployment
+## Status
 
-Aplikasi ini telah dideploy dan dapat diakses langsung secara publik:
+> **Repo ini tidak dikembangkan lagi.** Pada Desember 2026 sistemnya ditulis ulang menjadi repo terpisah: backend dengan 8 service, frontend, dan dokumentasi arsitektur. Kode di sini disimpan sebagai arsip.
 
-- **Live Web Application (Frontend):** [http://mkprinting.my.id](http://mkprinting.my.id) *(atau [https://www.mkprinting.my.id](https://www.mkprinting.my.id))*
-- **Backend API Service:** [https://mkprinting-api-751b093a60df.herokuapp.com](https://mkprinting-api-751b093a60df.herokuapp.com)
-- **Database:** PostgreSQL on Neon Serverless Cloud (`ap-southeast-1` AWS Singapore)
-- **Cloud Storage:** S3-compatible Object Storage (Cloudflare R2 / AWS S3) untuk berkas cetak resolusi tinggi
-- **Observability:** Sentry Error Tracking, Distributed Tracing & Session Replay
-
-> **Catatan Pengunjung Portofolio:**  
-> Pengunjung dapat langsung menguji coba berbagai hak akses menggunakan [Akun Demo Siap Pakai](#akun-demo-siap-pakai-seed-credentials) di bawah tanpa perlu mendaftar akun baru.
+Situs demo lama sudah dimatikan. Aplikasinya masih bisa [dijalankan secara lokal](#menjalankan-proyek-secara-lokal-local-development) dengan [akun demo](#akun-demo-siap-pakai-seed-credentials) di bawah.
 
 ---
 
@@ -116,7 +109,7 @@ Sistem menerapkan pembagian peran (*Role-Based Access Control*) 8 tingkatan deng
 
 ## Akun Demo Siap Pakai (Seed Credentials)
 
-Semua akun di bawah ini telah aktif pada deployment produksi live maupun saat menjalankan seeding lokal:
+Dibuat oleh *seeding* lokal. Kata sandinya terbuka untuk umum, jadi jangan dipakai di server mana pun:
 
 | Peran (Role) | Email Login | Password Default | Fokus Fitur & Tanggung Jawab |
 | :--- | :--- | :--- | :--- |
