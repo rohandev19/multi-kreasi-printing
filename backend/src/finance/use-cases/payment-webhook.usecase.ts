@@ -1,4 +1,4 @@
-import { Injectable, Logger, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RecordPaymentUseCase } from './record-payment.usecase';
@@ -51,7 +51,7 @@ export class PaymentWebhookUseCase {
       this.logger.warn(
         `Invalid webhook signature for transaction ${payload.transactionId}`,
       );
-      throw new BadRequestException('Invalid signature');
+      throw new UnauthorizedException('Invalid signature');
     }
 
     // 2. Idempotency Check
@@ -79,13 +79,12 @@ export class PaymentWebhookUseCase {
       `Processing payment webhook for invoice ${payload.invoiceId}, amount: ${payload.amount}`,
     );
 
-    // We use a system user ID or simply mark it as 'SYSTEM_WEBHOOK'
     const recorded = await this.recordPaymentUseCase.execute(
       payload.invoiceId,
       payload.amount,
       payload.paymentMethod,
       payload.transactionId,
-      'SYSTEM_WEBHOOK',
+      undefined, // No user did this. A made-up id would break the audit log's foreign key.
     );
 
     return { status: 'SUCCESS', paymentId: recorded.id };

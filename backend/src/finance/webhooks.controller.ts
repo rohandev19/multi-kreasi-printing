@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Req,
+  UnauthorizedException,
 } from '@nestjs/common';
 import {
   PaymentWebhookUseCase,
@@ -27,7 +28,7 @@ export class WebhooksController {
   ) {
     const signature = xSignature || xWebhookSignature;
     if (!signature) {
-      return { status: 'ERROR', message: 'Missing signature header' };
+      throw new UnauthorizedException('Missing signature header');
     }
 
     const payload = req.body as PaymentWebhookPayload;

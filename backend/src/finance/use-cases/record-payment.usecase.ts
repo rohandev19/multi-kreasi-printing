@@ -15,7 +15,7 @@ export class RecordPaymentUseCase {
     amount: number,
     paymentMethod: string,
     referenceNumber: string | undefined,
-    currentUserId: string,
+    currentUserId: string | undefined,
   ) {
     const { oldStatus, updatedInvoice } = await this.prisma.$transaction(
       async (tx) => {
