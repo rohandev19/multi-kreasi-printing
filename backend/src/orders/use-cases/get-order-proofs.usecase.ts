@@ -25,7 +25,10 @@ export class GetOrderProofsUseCase {
       const user = await this.prisma.user.findUnique({
         where: { id: currentUser.id },
       });
-      if (user && order.customer.email && user.email !== order.customer.email) {
+      const sameEmail = !!user?.email && user.email === order.customer.email;
+      const sameCompany =
+        !!user?.customerId && user.customerId === order.customerId;
+      if (!sameEmail && !sameCompany) {
         throw new ForbiddenException(
           'Anda tidak memiliki akses ke berkas proof pesanan ini',
         );

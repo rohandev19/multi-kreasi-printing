@@ -37,6 +37,12 @@ export class UpdateOrderStatusUseCase {
       );
     }
 
+    const openProofs = await this.prisma.proof.count({
+      where: { orderId, status: { in: ['Pending_Approval', 'Rejected'] } },
+    });
+    const refusal = OrderLogic.manualChangeRefusal(dto.status, openProofs);
+    if (refusal) throw new BadRequestException(refusal);
+
     const updated = await this.prisma.$transaction(async (tx) => {
       const updatedOrder = await tx.order.update({
         where: { id: orderId },

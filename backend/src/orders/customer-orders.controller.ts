@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -139,12 +140,16 @@ export class CustomerOrdersController {
       throw new ForbiddenException('Access denied');
     }
 
-    // In a real app we upload the file to S3 and save the URL.
-    // For now we just update the order status
-    await this.prisma.order.update({
-      where: { id },
+    // The status is part of the condition, so an order that moved on meanwhile is never pulled back.
+    const { count } = await this.prisma.order.updateMany({
+      where: { id, status: { in: ['Draft', 'Pending', 'Pending_Approval'] } },
       data: { status: 'Pending_Approval' },
     });
+    if (count === 0) {
+      throw new BadRequestException(
+        'Pesanan ini sudah diproses dan tidak menunggu bukti pembayaran',
+      );
+    }
 
     await this.prisma.orderTimeline
       .create({
