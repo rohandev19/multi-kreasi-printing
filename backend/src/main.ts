@@ -15,10 +15,15 @@ const bootstrapLogger = new Logger('Bootstrap');
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: loggerConfig,
+    rawBody: true, // The payment webhook signs the exact bytes it sent.
   });
 
-  app.useStaticAssets(join(process.cwd(), 'public'), {
-    prefix: '/public/',
+  // Behind a proxy every visitor has the proxy's address, and they would all share one rate limit.
+  app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 1));
+
+  // Product pictures only. Designs and invoices live in the same folder and need a signed link.
+  app.useStaticAssets(join(process.cwd(), 'public', 'products'), {
+    prefix: '/public/products/',
   });
 
   app.use(
@@ -65,8 +70,8 @@ async function bootstrap() {
 
   const isOriginAllowed = (origin: string): boolean => {
     if (allowedOrigins.includes(origin)) return true;
-    if (localDevOrigins.includes(origin)) return true;
-    // Allow mkprinting.my.id and all its subdomains (both http and https, optional port)
+    if (!isProd && localDevOrigins.includes(origin)) return true;
+    // Allow mkprinting.my.id and all its subdomains
     if (
       /^https?:\/\/(?:[a-zA-Z0-9-]+\.)*mkprinting\.my\.id(?::\d+)?$/.test(
         origin,
@@ -99,7 +104,8 @@ async function bootstrap() {
     },
     credentials: true,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
-    allowedHeaders: 'Content-Type, Accept, Authorization',
+    allowedHeaders:
+      'Content-Type, Accept, Authorization, Idempotency-Key, X-Correlation-Id',
   });
 
   app.enableShutdownHooks();

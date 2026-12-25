@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { CacheInterceptor, CacheKey, CacheTTL } from '@nestjs/cache-manager';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { StaffOnlyGuard } from '../auth/guards/staff-only.guard';
 import { GetDashboardMetricsUseCase } from './use-cases/get-dashboard-metrics.usecase';
 import { CalculateKPIsUseCase } from './use-cases/calculate-kpis.usecase';
 import { GetRevenueChartDataUseCase } from './use-cases/get-revenue-chart-data.usecase';
@@ -53,20 +54,12 @@ export class DashboardController {
     private readonly getReportsMetrics: GetReportsMetricsUseCase,
   ) {}
 
-  private assertStaffAccess(req?: AuthRequest) {
-    if (req?.user?.role?.toLowerCase() === 'customer') {
-      throw new ForbiddenException(
-        'Akses ditolak: Metrik eksekutif dan operasional hanya untuk staf internal',
-      );
-    }
-  }
-
   @Get('metrics')
+  @UseGuards(StaffOnlyGuard)
   @UseInterceptors(CacheInterceptor)
   @CacheKey('dashboard-metrics')
   @CacheTTL(300000) // 5 minutes
-  async getDashboardMetrics(@Request() req?: AuthRequest) {
-    this.assertStaffAccess(req);
+  async getDashboardMetrics() {
     return this.getMetrics.execute();
   }
 
@@ -106,33 +99,33 @@ export class DashboardController {
   }
 
   @Get('kpis')
+  @UseGuards(StaffOnlyGuard)
   @UseInterceptors(CacheInterceptor)
   @CacheKey('dashboard-kpis')
   @CacheTTL(900000) // 15 minutes
-  async getKpis(@Request() req?: AuthRequest) {
-    this.assertStaffAccess(req);
+  async getKpis() {
     return this.calculateKpis.execute();
   }
 
   @Get('charts/revenue')
+  @UseGuards(StaffOnlyGuard)
   @UseInterceptors(CacheInterceptor)
   @CacheKey('dashboard-revenue-chart')
   @CacheTTL(1800000) // 30 minutes
-  async getRevenueChartData(@Request() req?: AuthRequest) {
-    this.assertStaffAccess(req);
+  async getRevenueChartData() {
     return this.getRevenueChart.execute();
   }
 
   @Get('reports/metrics')
-  async getReportsMetricsData(@Request() req?: AuthRequest) {
-    this.assertStaffAccess(req);
+  @UseGuards(StaffOnlyGuard)
+  async getReportsMetricsData() {
     return this.getReportsMetrics.execute();
   }
 
   @Get('production-status')
+  @UseGuards(StaffOnlyGuard)
   // We do not cache production status as it requires real-time overview for queue
-  async getProductionOverview(@Request() req?: AuthRequest) {
-    this.assertStaffAccess(req);
+  async getProductionOverview() {
     return this.getProductionStatus.execute();
   }
 

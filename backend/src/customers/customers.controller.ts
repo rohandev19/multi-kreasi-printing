@@ -7,6 +7,7 @@ import {
   Query,
   Param,
   Patch,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { CreateCustomerDto } from './dto/create-customer.dto';
@@ -29,7 +30,7 @@ export class CustomersController {
     private searchCustomersUseCase: SearchCustomersUseCase,
     private validateCustomerCreditUseCase: ValidateCustomerCreditUseCase,
     private readonly prisma: PrismaService,
-  ) { }
+  ) {}
 
   @Post()
   @RequirePermissions({ action: 'manage', subject: 'Customers' })
@@ -146,7 +147,13 @@ export class CustomersController {
   async updateCreditTerms(
     @Param('id') id: string,
     @Body() dto: UpdateCustomerCreditDto,
+    @Req() req: AuthenticatedRequest,
   ) {
+    if (!['Owner', 'Manager', 'Finance_Staff'].includes(req.user?.role ?? '')) {
+      throw new ForbiddenException(
+        'Batas kredit hanya dapat diubah oleh Finance, Manager, atau Owner',
+      );
+    }
     const existing = await this.prisma.customer.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Customer not found');
 

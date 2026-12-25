@@ -88,9 +88,18 @@ describe('FinanceController Integration', () => {
   describe('getInvoices', () => {
     it('should return invoices for Customer role (IDOR prevention)', async () => {
       const mockReq = {
-        user: { userId: 'customer-1', role: 'Customer' },
+        user: { sub: 'user-1', email: 'a@example.com', role: 'Customer' },
         query: {},
       } as any;
+      // Matched through the customer record: a user's id is never a customer's id.
+      const ownInvoices = {
+        customer: {
+          OR: [
+            { members: { some: { id: 'user-1' } } },
+            { email: 'a@example.com' },
+          ],
+        },
+      };
 
       const mockInvoices = [{ id: 'inv-1', customerId: 'customer-1' }];
       (prisma.invoice.findMany as Mock).mockResolvedValue(mockInvoices);
@@ -100,10 +109,10 @@ describe('FinanceController Integration', () => {
       const result = await controller.getInvoices(filters, mockReq);
 
       expect(prisma.invoice.count).toHaveBeenCalledWith({
-        where: { customerId: 'customer-1' },
+        where: ownInvoices,
       });
       expect(prisma.invoice.findMany).toHaveBeenCalledWith({
-        where: { customerId: 'customer-1' },
+        where: ownInvoices,
         include: {
           customer: { select: { id: true, companyName: true, email: true } },
         },

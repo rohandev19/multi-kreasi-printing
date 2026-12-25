@@ -1,4 +1,13 @@
-import { Body, Controller, Param, Patch, Post, Req, Get } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpException,
+  Param,
+  Patch,
+  Post,
+  Req,
+} from '@nestjs/common';
 import { CreateOrderUseCase } from './use-cases/create-order.usecase';
 import { UpdateOrderStatusUseCase } from './use-cases/update-order-status.usecase';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -153,8 +162,26 @@ export class OrdersController {
     @Body() dto: UpdateOrderStatusDto,
     @Req() req: AuthenticatedRequest,
   ) {
-    const userId = req.user.sub;
-    return this.updateOrderStatus.execute(id, dto, userId);
+    return this.changeStatus(id, dto, req.user);
+  }
+
+  /** Approving and cancelling have their own rules (approval limits, invoice, notifications), whichever button was used. */
+  private changeStatus(
+    id: string,
+    dto: UpdateOrderStatusDto,
+    user: AuthenticatedUser,
+  ) {
+    if (dto.status === 'Approved') {
+      return this.approveOrder.execute(id, user.sub, user.role);
+    }
+    if (dto.status === 'Cancelled') {
+      return this.cancelOrder.execute(
+        id,
+        dto.notes || 'Dibatalkan oleh staf',
+        user.sub,
+      );
+    }
+    return this.updateOrderStatus.execute(id, dto, user.sub);
   }
 
   @Post('bulk/status')
@@ -163,8 +190,33 @@ export class OrdersController {
     @Body() dto: BulkOrderStatusDto,
     @Req() req: AuthenticatedRequest,
   ) {
-    const userId = req.user.sub;
-    return this.bulkUpdateOrderStatus.execute(dto, userId);
+    if (dto.status !== 'Approved' && dto.status !== 'Cancelled') {
+      return this.bulkUpdateOrderStatus.execute(dto, req.user.sub);
+    }
+
+    const updatedIds: string[] = [];
+    const errors: { orderId: string; reason: string }[] = [];
+    for (const id of new Set(dto.ids)) {
+      try {
+        await this.changeStatus(
+          id,
+          { status: dto.status, notes: dto.reason },
+          req.user,
+        );
+        updatedIds.push(id);
+      } catch (error) {
+        // One refused order must not stop the rest; the reason goes back to the user.
+        if (!(error instanceof HttpException)) throw error;
+        errors.push({ orderId: id, reason: error.message });
+      }
+    }
+    return {
+      total: dto.ids.length,
+      successCount: updatedIds.length,
+      failedCount: errors.length,
+      updatedIds,
+      errors,
+    };
   }
 
   @Post(':id/submit')
@@ -200,9 +252,8 @@ export class OrdersController {
     @Body('reason') reason: string,
     @Req() req: AuthenticatedRequest,
   ) {
-    const userId = req.user.sub;
-    // We update status to 'Rejected'
-    return this.updateOrderStatus.execute(id, { status: 'Rejected' }, userId);
+    // There is no 'Rejected' order status: turning an order down cancels it, with the reason.
+    return this.cancelOrder.execute(id, reason, req.user.sub);
   }
 
   @Post('search')

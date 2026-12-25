@@ -49,6 +49,19 @@ export class FinanceController {
     private readonly storageService: StorageService,
   ) {}
 
+  /** The companies this customer account belongs to: as a member, or by the email it signed up with. */
+  private ownedBy(
+    user: AuthenticatedRequest['user'],
+  ): Prisma.CustomerWhereInput {
+    const userId = user.userId || user.sub;
+    return {
+      OR: [
+        { members: { some: { id: userId } } },
+        ...(user.email ? [{ email: user.email }] : []),
+      ],
+    };
+  }
+
   @Get()
   @RequirePermissions({ action: 'read', subject: 'Invoice' })
   async getInvoices(
@@ -62,16 +75,7 @@ export class FinanceController {
 
     // Customers can only see their own company's invoices
     if (user.role === 'Customer') {
-      let customerId = user.userId || user.sub;
-      if (user.email && this.prisma.customer) {
-        const customer = await this.prisma.customer.findFirst({
-          where: { email: user.email },
-        });
-        if (customer) {
-          customerId = customer.id;
-        }
-      }
-      where.customerId = customerId;
+      where.customer = this.ownedBy(user);
     } else if (filters.customerId) {
       where.customerId = filters.customerId;
     }
@@ -123,7 +127,7 @@ export class FinanceController {
 
     const whereClause: Prisma.InvoiceWhereInput = { id };
     if (user.role === 'Customer') {
-      whereClause.customerId = user.userId || user.sub;
+      whereClause.customer = this.ownedBy(user);
     }
 
     const invoice = await this.prisma.invoice.findFirst({
@@ -169,7 +173,7 @@ export class FinanceController {
 
     const whereClause: Prisma.InvoiceWhereInput = { id };
     if (user.role === 'Customer') {
-      whereClause.customerId = user.userId || user.sub;
+      whereClause.customer = this.ownedBy(user);
     }
 
     const invoice = await this.prisma.invoice.findFirst({

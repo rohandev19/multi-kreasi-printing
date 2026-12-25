@@ -11,7 +11,9 @@ import {
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UseGuards } from '@nestjs/common';
 import { CartMergeService } from './cart-merge.service';
+import { GuestCartItemDto } from './dto/guest-cart-item.dto';
 import { MergeCartDto } from './dto/merge-cart.dto';
+import { UpdateCartItemDto } from './dto/update-cart-item.dto';
 import type { AuthenticatedRequest } from '../auth/jwt.service';
 
 @Controller('api/v1/cart')
@@ -34,7 +36,7 @@ export class CartController {
 
   @Post('items')
   async addItem(
-    @Body() body: { productId: string; quantity: number },
+    @Body() body: GuestCartItemDto,
     @Req() req: AuthenticatedRequest,
   ) {
     const userId = req.user!.sub;
@@ -44,7 +46,7 @@ export class CartController {
   @Patch('items/:productId')
   async updateItem(
     @Param('productId') productId: string,
-    @Body() body: { quantity: number },
+    @Body() body: UpdateCartItemDto,
     @Req() req: AuthenticatedRequest,
   ) {
     const userId = req.user!.sub;

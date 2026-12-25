@@ -16,6 +16,15 @@ import {
 } from './dto/quotation.dto';
 import { QuotationLogic } from './domain/quotation.entity';
 
+/** There is no column for terms, so they are kept with the notes instead of being lost. */
+function withTerms(data: {
+  notes?: string;
+  terms?: string;
+}): string | undefined {
+  const parts = [data.notes, data.terms && `Syarat: ${data.terms}`];
+  return parts.filter(Boolean).join('\n\n') || undefined;
+}
+
 @Injectable()
 export class QuotationsService {
   constructor(private prisma: PrismaService) {}
@@ -128,7 +137,7 @@ export class QuotationsService {
   }
 
   async create(data: CreateQuotationDto) {
-    const { items, ...quotationData } = data;
+    const { items, customerId } = data;
 
     // Calculate totals using domain entity
     const totals = QuotationLogic.calculateTotals({
@@ -153,7 +162,9 @@ export class QuotationsService {
 
     return this.prisma.quotation.create({
       data: {
-        ...quotationData,
+        customerId,
+        notes: withTerms(data),
+        validUntil: data.validUntil ? new Date(data.validUntil) : undefined,
         quotationNumber,
         status: initialStatus,
         version: 1,
@@ -192,7 +203,17 @@ export class QuotationsService {
 
   async update(id: string, data: UpdateQuotationDto) {
     const existing = await this.findOne(id);
-    const { items, ...quotationData } = data;
+    if (existing.status === 'Accepted' || existing.status === 'Converted') {
+      throw new BadRequestException(
+        'Penawaran yang sudah disetujui pelanggan tidak dapat diubah. Buat revisi baru.',
+      );
+    }
+    const { items } = data;
+    const quotationData = {
+      customerId: data.customerId,
+      notes: withTerms(data),
+      validUntil: data.validUntil ? new Date(data.validUntil) : undefined,
+    };
 
     // Recalculate totals if items or discount changed
     const subtotal = Number(existing.subtotal);
@@ -214,7 +235,7 @@ export class QuotationsService {
       const requiresApproval = totals.requiresManagerApproval;
       const status = requiresApproval
         ? 'Pending_Manager_Approval'
-        : quotationData.status || existing.status;
+        : existing.status;
 
       await this.prisma.quotationItem.deleteMany({
         where: { quotationId: id },
@@ -260,7 +281,7 @@ export class QuotationsService {
 
       const status = totals.requiresManagerApproval
         ? 'Pending_Manager_Approval'
-        : quotationData.status || existing.status;
+        : existing.status;
 
       return this.prisma.quotation.update({
         where: { id },

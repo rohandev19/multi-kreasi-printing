@@ -29,7 +29,18 @@ export class BulkUpdateOrderStatusUseCase {
     // Fetch target orders
     const orders = await this.prisma.order.findMany({
       where: { id: { in: dto.ids } },
-      select: { id: true, orderNumber: true, status: true },
+      select: {
+        id: true,
+        orderNumber: true,
+        status: true,
+        _count: {
+          select: {
+            proofs: {
+              where: { status: { in: ['Pending_Approval', 'Rejected'] } },
+            },
+          },
+        },
+      },
     });
 
     const orderMap = new Map(orders.map((o) => [o.id, o]));
@@ -53,6 +64,19 @@ export class BulkUpdateOrderStatusUseCase {
           orderId: id,
           orderNumber: order.orderNumber,
           reason: `Transisi dari status ${order.status} ke ${dto.status} tidak diizinkan`,
+        });
+        continue;
+      }
+
+      const refusal = OrderLogic.manualChangeRefusal(
+        dto.status,
+        order._count?.proofs ?? 0,
+      );
+      if (refusal) {
+        errors.push({
+          orderId: id,
+          orderNumber: order.orderNumber,
+          reason: refusal,
         });
         continue;
       }

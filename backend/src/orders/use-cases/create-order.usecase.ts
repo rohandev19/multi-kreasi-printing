@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { CreateOrderDto } from '../dto/create-order.dto';
+import { CreateOrderDto, DELIVERY_FEES } from '../dto/create-order.dto';
 import { OrderLogic } from '../domain/order.entity';
 import { AuditService } from '../../audit/audit.service';
 import { PricingTierLogic } from '../../products/domain/pricing-tier';
@@ -17,16 +17,15 @@ export class CreateOrderUseCase {
     private audit: AuditService,
   ) {}
 
+  /** Only an order of the same customer: the key is chosen by the client, so it proves nothing. */
+  private findByKey(idempotencyKey: string, customerId: string) {
+    return this.prisma.order.findFirst({
+      where: { idempotencyKey, customerId },
+      include: { items: true, timeline: true },
+    });
+  }
+
   async execute(dto: CreateOrderDto, currentUserId: string) {
-    if (dto.idempotencyKey) {
-      const existingOrder = await this.prisma.order.findUnique({
-        where: { idempotencyKey: dto.idempotencyKey },
-        include: { items: true, timeline: true },
-      });
-      if (existingOrder) {
-        return existingOrder;
-      }
-    }
     if (dto.items.length === 0)
       throw new BadRequestException('Order must have at least one item');
 
@@ -56,22 +55,30 @@ export class CreateOrderUseCase {
         });
       }
       finalCustomerId = customer.id;
-    } else {
-      const customer = await this.prisma.customer.findUnique({
-        where: { id: finalCustomerId },
-      });
-      if (!customer) throw new BadRequestException('Customer tidak ditemukan');
+    }
 
-      if (customer.creditStatus === 'SUSPENDED') {
-        throw new BadRequestException(
-          'Akun kredit pelanggan ditangguhkan (SUSPENDED). Pemesanan baru tidak diizinkan.',
-        );
-      }
-      if (customer.creditStatus === 'ON_HOLD') {
-        throw new BadRequestException(
-          'Akun kredit pelanggan dalam status ON_HOLD. Silakan selesaikan kewajiban pembayaran tertunggak.',
-        );
-      }
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: finalCustomerId },
+    });
+    if (!customer) throw new BadRequestException('Customer tidak ditemukan');
+
+    if (dto.idempotencyKey) {
+      const existingOrder = await this.findByKey(
+        dto.idempotencyKey,
+        finalCustomerId,
+      );
+      if (existingOrder) return existingOrder;
+    }
+
+    if (customer.creditStatus === 'SUSPENDED') {
+      throw new BadRequestException(
+        'Akun kredit pelanggan ditangguhkan (SUSPENDED). Pemesanan baru tidak diizinkan.',
+      );
+    }
+    if (customer.creditStatus === 'ON_HOLD') {
+      throw new BadRequestException(
+        'Akun kredit pelanggan dalam status ON_HOLD. Silakan selesaikan kewajiban pembayaran tertunggak.',
+      );
     }
 
     // Fetch product details for validation and pricing (deduplicated & sorted deterministically to prevent deadlocks)
@@ -116,6 +123,15 @@ export class CreateOrderUseCase {
     });
 
     const { subtotal, tax, total } = OrderLogic.calculateTotal(orderItemsData);
+    const shipping = dto.deliveryMethod ? DELIVERY_FEES[dto.deliveryMethod] : 0;
+    // The order has no column for either, and production and warehouse both read the notes.
+    const notes = [
+      dto.deliveryMethod && `Pengiriman: ${dto.deliveryMethod}`,
+      dto.shippingAddress && `Alamat kirim: ${dto.shippingAddress}`,
+      dto.notes,
+    ]
+      .filter(Boolean)
+      .join('\n');
     const orderNumber = OrderLogic.generateOrderNumber();
 
     try {
@@ -129,12 +145,12 @@ export class CreateOrderUseCase {
               priority: dto.priority || 'Normal',
               subtotal,
               tax,
-              shipping: 0, // Set to 0 for MVP
-              totalAmount: total,
+              shipping,
+              totalAmount: total + shipping,
               estimatedDeliveryDate: dto.estimatedDeliveryDate
                 ? new Date(dto.estimatedDeliveryDate)
                 : null,
-              notes: dto.notes,
+              notes: notes || null,
               status: 'Draft',
               items: {
                 create: orderItemsData,
@@ -196,10 +212,10 @@ export class CreateOrderUseCase {
         error.code === 'P2002'
       ) {
         if (dto.idempotencyKey) {
-          const existingOrder = await this.prisma.order.findUnique({
-            where: { idempotencyKey: dto.idempotencyKey },
-            include: { items: true, timeline: true },
-          });
+          const existingOrder = await this.findByKey(
+            dto.idempotencyKey,
+            finalCustomerId,
+          );
           if (existingOrder) return existingOrder;
         }
         throw new ConflictException(

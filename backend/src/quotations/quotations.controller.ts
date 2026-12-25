@@ -36,6 +36,15 @@ export class QuotationsController {
     private readonly convertQuotation: ConvertQuotationToOrderUseCase,
   ) {}
 
+  /** Sales also has 'manage Quotation', so the permission alone would let them approve their own discount. */
+  private assertDecidesDiscounts(role: string) {
+    if (role !== 'Owner' && role !== 'Manager') {
+      throw new ForbiddenException(
+        'Hanya Manager atau Owner yang dapat memutuskan diskon penawaran',
+      );
+    }
+  }
+
   @Post()
   @RequirePermissions({ action: 'manage', subject: 'Quotation' })
   create(@Body() createQuotationDto: CreateQuotationDto) {
@@ -91,11 +100,7 @@ export class QuotationsController {
     @Req() req: AuthenticatedRequest,
     @Body() dto: ApproveQuotationDiscountDto,
   ) {
-    if (req.user.role === 'Customer') {
-      throw new ForbiddenException(
-        'Customers are not authorized to approve quotation discounts',
-      );
-    }
+    this.assertDecidesDiscounts(req.user.role);
     return this.quotationsService.approveDiscount(id, req.user.sub, dto);
   }
 
@@ -106,11 +111,7 @@ export class QuotationsController {
     @Req() req: AuthenticatedRequest,
     @Body() dto: RejectQuotationDiscountDto,
   ) {
-    if (req.user.role === 'Customer') {
-      throw new ForbiddenException(
-        'Customers are not authorized to reject quotation discounts',
-      );
-    }
+    this.assertDecidesDiscounts(req.user.role);
     return this.quotationsService.rejectDiscount(id, req.user.sub, dto);
   }
 

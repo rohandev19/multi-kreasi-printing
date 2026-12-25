@@ -7,10 +7,16 @@ import {
 import { v4 as uuidv4 } from 'uuid';
 import * as path from 'path';
 import * as fs from 'fs';
+import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
 import CircuitBreaker from 'opossum';
+
+const LINK_LIFETIME_MS = 60 * 60 * 1000;
 
 @Injectable()
 export class StorageService {
+  /** Without a configured secret, links simply stop working after a restart. */
+  private readonly linkSecret =
+    process.env.JWT_SECRET || randomBytes(32).toString('hex');
   private blobServiceClient: BlobServiceClient;
   private containerClient: ContainerClient;
   private readonly containerName: string;
@@ -133,12 +139,44 @@ export class StorageService {
     }
   }
 
+  private signLink(r2Path: string, expires: number): Buffer {
+    return createHmac('sha256', this.linkSecret)
+      .update(`file:${expires}:${r2Path}`)
+      .digest();
+  }
+
+  /** The file behind a link made by `getSignedUrl`, or null when the link is wrong or expired. */
+  resolveSignedPath(
+    r2Path: string,
+    expires: string,
+    signature: string,
+  ): string | null {
+    const until = Number(expires);
+    if (!r2Path || !Number.isFinite(until) || until < Date.now()) return null;
+    const expected = this.signLink(r2Path, until);
+    const given = Buffer.from(signature ?? '', 'hex');
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+      return null;
+    }
+    const root = path.join(process.cwd(), 'public');
+    const file = path.resolve(root, r2Path);
+    return file.startsWith(root + path.sep) && fs.existsSync(file)
+      ? file
+      : null;
+  }
+
   async getSignedUrl(r2Path: string): Promise<string> {
     if (this.isMock()) {
       const baseUrl =
         process.env.PUBLIC_API_URL ||
         `http://localhost:${process.env.PORT || 3000}`;
-      return `${baseUrl}/public/${r2Path}`;
+      const expires = Date.now() + LINK_LIFETIME_MS;
+      const query = new URLSearchParams({
+        path: r2Path,
+        expires: String(expires),
+        signature: this.signLink(r2Path, expires).toString('hex'),
+      });
+      return `${baseUrl}/api/v1/files?${query.toString()}`;
     }
     const blockBlobClient = this.containerClient.getBlockBlobClient(r2Path);
 

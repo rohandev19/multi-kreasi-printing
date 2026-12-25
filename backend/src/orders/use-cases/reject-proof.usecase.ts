@@ -2,13 +2,13 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
-  ForbiddenException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../audit/audit.service';
 import { ProofLogic, ProofStatus } from '../domain/proof.entity';
 import { OrderLogic } from '../domain/order.entity';
+import { assertMayDecideProof } from '../domain/proof-decision';
 import { RejectProofDto } from '../dto/proof.dto';
 
 @Injectable()
@@ -46,21 +46,7 @@ export class RejectProofUseCase {
       throw new NotFoundException('Bukti cetak (proof) tidak ditemukan');
     }
 
-    // IDOR protection
-    if (currentUser.role === 'Customer') {
-      const user = await this.prisma.user.findUnique({
-        where: { id: currentUser.id },
-      });
-      if (
-        user &&
-        proof.order.customer.email &&
-        user.email !== proof.order.customer.email
-      ) {
-        throw new ForbiddenException(
-          'Anda tidak memiliki izin untuk meminta revisi bukti cetak pesanan ini',
-        );
-      }
-    }
+    await assertMayDecideProof(this.prisma, proof.order.customer, currentUser);
 
     if (!ProofLogic.isValidTransition(proof.status, ProofStatus.Rejected)) {
       throw new BadRequestException(

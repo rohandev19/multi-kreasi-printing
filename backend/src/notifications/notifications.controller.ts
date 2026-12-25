@@ -15,7 +15,7 @@ import { UpdateNotificationPreferencesDto } from './dto/notification.dto';
 import type { Request } from 'express';
 
 interface AuthRequest extends Request {
-  user: { userId: string; role: string; email: string };
+  user: { sub: string; role: string; email: string };
 }
 
 @Controller('api/v1/notifications')
@@ -29,7 +29,7 @@ export class NotificationsController {
     @Query('page') page: string = '1',
     @Query('limit') limit: string = '20',
   ) {
-    const userId = req.user.userId;
+    const userId = req.user.sub;
     const pageNum = parseInt(page, 10);
     const limitNum = parseInt(limit, 10);
     const skip = (pageNum - 1) * limitNum;
@@ -57,7 +57,7 @@ export class NotificationsController {
 
   @Get('unread/count')
   async getUnreadCount(@Req() req: AuthRequest) {
-    const userId = req.user.userId;
+    const userId = req.user.sub;
     const count = await this.prisma.notification.count({
       where: { userId, isRead: false },
     });
@@ -66,7 +66,7 @@ export class NotificationsController {
 
   @Patch(':id/read')
   async markAsRead(@Req() req: AuthRequest, @Param('id') id: string) {
-    const userId = req.user.userId;
+    const userId = req.user.sub;
 
     // Ensure the notification belongs to the user
     await this.prisma.notification.updateMany({
@@ -79,7 +79,7 @@ export class NotificationsController {
 
   @Patch('read-all')
   async markAllAsRead(@Req() req: AuthRequest) {
-    const userId = req.user.userId;
+    const userId = req.user.sub;
     await this.prisma.notification.updateMany({
       where: { userId, isRead: false },
       data: { isRead: true },
@@ -89,7 +89,7 @@ export class NotificationsController {
 
   @Delete(':id')
   async deleteNotification(@Req() req: AuthRequest, @Param('id') id: string) {
-    const userId = req.user.userId;
+    const userId = req.user.sub;
     await this.prisma.notification.deleteMany({
       where: { id, userId },
     });
@@ -98,7 +98,7 @@ export class NotificationsController {
 
   @Get('preferences')
   async getPreferences(@Req() req: AuthRequest) {
-    const userId = req.user.userId;
+    const userId = req.user.sub;
     let prefs = await this.prisma.notificationPreference.findUnique({
       where: { userId },
     });
@@ -116,7 +116,7 @@ export class NotificationsController {
     @Req() req: AuthRequest,
     @Body() dto: UpdateNotificationPreferencesDto,
   ) {
-    const userId = req.user.userId;
+    const userId = req.user.sub;
     return this.prisma.notificationPreference.upsert({
       where: { userId },
       update: dto,

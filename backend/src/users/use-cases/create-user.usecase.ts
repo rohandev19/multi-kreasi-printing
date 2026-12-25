@@ -31,8 +31,9 @@ export class CreateUserUseCase {
       }
     }
 
+    const email = dto.email.trim().toLowerCase();
     const existing = await this.prisma.user.findUnique({
-      where: { email: dto.email },
+      where: { email },
     });
     if (existing) throw new ConflictException('Email sudah terdaftar');
 
@@ -40,11 +41,12 @@ export class CreateUserUseCase {
 
     const user = await this.prisma.user.create({
       data: {
-        email: dto.email,
+        email,
         passwordHash,
         fullName: dto.fullName,
         roleId: dto.roleId,
         status: 'ACTIVE',
+        emailVerified: true,
         phone: dto.phone,
       },
     });

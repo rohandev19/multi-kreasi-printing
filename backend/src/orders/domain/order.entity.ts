@@ -85,6 +85,23 @@ export class OrderLogic {
     return transitions[currentStatus]?.includes(nextStatus) || false;
   }
 
+  /**
+   * Why `nextStatus` may not be set by hand, or null when it may.
+   * `openProofs` counts proofs that are still waiting or were rejected.
+   */
+  static manualChangeRefusal(
+    nextStatus: string,
+    openProofs: number,
+  ): string | null {
+    if (nextStatus === 'Proof_Approved' || nextStatus === 'Proof_Rejected') {
+      return 'Keputusan bukti cetak hanya dapat diberikan lewat halaman bukti cetak';
+    }
+    if (nextStatus === 'In_Production' && openProofs > 0) {
+      return 'Pekerjaan cetak terkunci: bukti cetak belum disetujui pelanggan';
+    }
+    return null;
+  }
+
   static generateLedgerSignature(
     orderId: string,
     status: string,
